@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>إتمام الشراء</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body { background: linear-gradient(135deg, #0d6efd 0%, #1e90ff 100%); padding:40px 12px; font-family: "Cairo", sans-serif; }
+.checkout-container { max-width:900px; margin:auto; background:#fff; padding:25px; border-radius:16px; box-shadow:0 10px 40px rgba(0,0,0,0.15); display:flex; flex-wrap:wrap; gap:20px; }
+.checkout-section { flex:1; min-width:260px; }
+h2 { margin-top:0; color:#0d6efd; font-size:22px; font-weight:800; }
+.order-box { background:#f7faff; padding:16px; border-radius:12px; border:1px solid #e0ecff; margin-bottom:15px; }
+.order-item { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #eee; }
+.order-item:last-child { border-bottom:none; }
+.input-field { width:100%; padding:12px; border-radius:10px; border:1px solid #d7e3ff; font-size:15px; margin-bottom:14px; background:#f9fbff; }
+.confirm-btn { width:100%; padding:14px; background:#0d6efd; color:white; border:none; border-radius:10px; font-size:17px; font-weight:800; cursor:pointer; margin-top:5px; transition:0.2s; }
+.confirm-btn:hover { background:#0b58cc; transform:translateY(-2px); }
+.total-box { background:#e9f2ff; padding:14px; border-radius:12px; text-align:center; font-size:18px; font-weight:700; color:#0d6efd; margin-bottom:15px; border:1px solid #d4e6ff; }
+.close-btn { width:100%; padding:12px; background:#0d6efd; color:#fff; border:none; border-radius:10px; font-size:16px; cursor:pointer; margin-top:10px; font-weight:700; transition:0.2s; }
+.close-btn:hover { background:#084eb5; }
+.error-msg { color:red; text-align:center; margin-bottom:10px; font-weight:700; }
+</style>
+</head>
+<body>
+
+<div class="checkout-container">
+
+  <!-- Order summary -->
+  <div class="checkout-section">
+    <h2>ملخص الطلب</h2>
+    <div id="itemsBox" class="order-box"></div>
+    <div class="total-box">الإجمالي: <span id="checkoutTotal">0</span> ج.م</div>
+  </div>
+
+  <!-- Delivery info -->
+  <div class="checkout-section">
+    <h2>معلومات التوصيل</h2>
+    <div class="error-msg" id="errorMsg"></div>
+    <input type="text" id="fullNameInput" class="input-field" placeholder="الاسم الكامل (مطلوب)">
+    <input type="text" id="usernameInput" class="input-field" placeholder="اسم المستخدم (مطلوب)">
+    <input type="password" id="checkoutPassword" class="input-field" placeholder="كلمة المرور (مطلوب)">
+    <input type="text" id="addressInput" class="input-field" placeholder="العنوان الكامل (مطلوب)">
+    <input type="email" id="emailInput" class="input-field" placeholder="البريد الإلكتروني (اختياري)">
+    <input type="tel" id="phoneInput" class="input-field" placeholder="رقم الهاتف (اختياري)">
+    <button id="placeOrderBtn" class="confirm-btn">تأكيد الطلب</button>
+    <button id="closeBtn" class="close-btn">اغلاق و العودة للصفحة الرئيسية</button>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/emailjs-com@3.2.0/dist/email.min.js"></script>
+<script>
+emailjs.init("qdBe4YQWqb5lrozEo");
+
+const BIN_ID = "692a495943b1c97be9cbd371";
+const MASTER_KEY = "$2a$10$pXBX5V2Zg9nthiQFof7c3.qO0LRrF/eQdINXM6lxOXZqQxjiXzfEi";
+
+let CART = JSON.parse(localStorage.getItem("hudaCart") || "{}");
+const itemsBox = document.getElementById("itemsBox");
+const totalEl = document.getElementById("checkoutTotal");
+const errorMsg = document.getElementById("errorMsg");
+
+// Allowed users
+const ALLOWED_USERS = [
+  {username: "omar", password: "1"},
+  {username: "omar", password: "2"},
+  {username: "hamza", password: "1"},
+  {username: "هيثم", password: "123"},
+  {username: "احمد صالح", password: "123"}
+];
+
+function renderCheckout(){
+  const items = Object.values(CART);
+  if(!items.length){
+    itemsBox.innerHTML="<p style='text-align:center;'>السلة فارغة</p>";
+    totalEl.textContent = 0;
+    return;
+  }
+  itemsBox.innerHTML = items.map(i=>`
+    <div class="order-item">
+      <div>${i.name} × ${i.qty}</div>
+      <div>${(i.price*i.qty).toFixed(2)} ج.م</div>
+    </div>
+  `).join("");
+  totalEl.textContent = items.reduce((s,i)=>s+i.price*i.qty,0).toFixed(2);
+}
+renderCheckout();
+
+document.getElementById("closeBtn").onclick = ()=> {
+  localStorage.removeItem("hudaCart");
+  window.location.href = "index.html";
+};
+
+document.getElementById("placeOrderBtn").onclick = async ()=> {
+  errorMsg.textContent = "";
+  const fullName = document.getElementById("fullNameInput").value.trim();
+  const username = document.getElementById("usernameInput").value.trim();
+  const password = document.getElementById("checkoutPassword").value.trim();
+  const address = document.getElementById("addressInput").value.trim();
+  const email = document.getElementById("emailInput").value.trim();
+  const phone = document.getElementById("phoneInput").value.trim();
+
+  if(!fullName || !username || !password || !address){
+    return errorMsg.textContent = "يرجى ملء جميع الحقول المطلوبة!";
+  }
+
+  const validUser = ALLOWED_USERS.some(u => u.username === username && u.password === password);
+  if(!validUser){
+    return errorMsg.textContent = "اسم المستخدم أو كلمة المرور غير صحيحة ❌";
+  }
+
+  if(Object.values(CART).length === 0){
+    return errorMsg.textContent = "السلة فارغة!";
+  }
+
+  const items = Object.values(CART);
+  const order = {
+    fullName,
+    username,
+    address,
+    email: email || "",
+    phone,
+    time: new Date().toLocaleString(),
+    total: parseFloat(totalEl.textContent),
+    items
+  };
+
+  try{
+    const resGet = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+      headers: { "X-Master-Key": MASTER_KEY }
+    });
+    const data = await resGet.json();
+    const oldData = data.record ?? { orders: [], confirmedOrders: [], products: [], supportMessages: [], lastOrderId: 0 };
+    oldData.orders = oldData.orders ?? [];
+    oldData.lastOrderId = oldData.lastOrderId || 0;
+    oldData.lastOrderId++;
+    order.orderId = oldData.lastOrderId;
+    oldData.orders.push(order);
+
+    const resPut = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`, {
+      method:"PUT",
+      headers: { "Content-Type":"application/json", "X-Master-Key": MASTER_KEY },
+      body: JSON.stringify(oldData)
+    });
+
+    if(!resPut.ok){
+      const text = await resPut.text();
+      throw new Error("فشل حفظ الطلب: " + text);
+    }
+
+    if(email){
+      try{
+        await emailjs.send("service_7l0prb","template_ww9srpa",{
+          customer_name: fullName,
+          order_address: address,
+          order_items: items.map(i=>`${i.name} × ${i.qty}`).join("\n"),
+          order_total: totalEl.textContent,
+          order_id: order.orderId,
+          email: email,
+          store_name: "الهدى المحمدى"
+        });
+      }catch(e){ console.error("Email failed", e); }
+    }
+
+    alert("✔ تم تأكيد الطلب!");
+    localStorage.removeItem("hudaCart");
+    window.location.href="index.html";
+
+  }catch(err){
+    console.error("Checkout error:", err);
+    alert("حدث خطأ أثناء إرسال الطلب!.");
+  }
+};
+</script>
+</body>
+</html>

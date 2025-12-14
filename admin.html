@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ادارة الهدى المحمدى</title>
+<style>
+body { font-family: "Cairo", sans-serif; margin:0; background:#f4f6f9; }
+.container { max-width:1100px; margin:auto; padding:20px; }
+h1 { text-align:center; margin-bottom:25px; }
+.tabs { display:flex; gap:10px; justify-content:center; margin-bottom:25px; flex-wrap:wrap; }
+.tab-btn { padding:10px 20px; border-radius:10px; border:none; background:#e0e7ff; cursor:pointer; font-weight:bold; }
+.tab-btn.active { background:#0d6efd; color:#fff; }
+.order-card { background:#fff; padding:15px; border-radius:12px; margin-bottom:12px; box-shadow:0px 4px 12px rgba(0,0,0,0.06); }
+.order-card h3 { margin:0 0 6px; }
+.order-card ul { margin:6px 0; padding:0 20px; }
+.order-btns { display:flex; gap:10px; margin-top:8px; flex-wrap:wrap; }
+.btn { padding:8px 12px; border-radius:8px; border:none; cursor:pointer; font-weight:bold; }
+.btn.primary { background:#0d6efd; color:#fff; }
+.btn.outline { background:#fff; border:2px solid #0d6efd; color:#0d6efd; }
+table { width:100%; border-collapse:collapse; margin-top:15px; background:#fff; border-radius:10px; overflow:hidden; }
+th, td { padding:10px; border-bottom:1px solid #eee; text-align:center; }
+th { background:#e8f1ff; }
+img { max-width:50px; border-radius:6px; }
+input { width:100%; padding:10px; margin:6px 0; border-radius:8px; border:1px solid #d6dbe3; }
+@media (max-width: 600px) { table { font-size:13px; } th, td { padding:8px; } }
+</style>
+</head>
+<body>
+
+<div class="container">
+<button id="logoutBtn" class="btn outline">تسجيل خروج</button>
+<h1>ادارة الهدى المحمدى </h1>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="showTab('orders', event)">الطلبات</button>
+    <button class="tab-btn" onclick="showTab('confirmedOrders', event)">الطلبات المؤكدة</button>
+    <button class="tab-btn" onclick="showTab('products', event)">المنتجات</button>
+</div>
+
+<div id="orders" class="tab-section">
+    <input id="searchOrder" placeholder="ابحث برقم الطلب..." oninput="filterOrders()">
+    <button class="btn primary" onclick="loadOrders()">🔄 تحديث الطلبات</button>
+    <div id="ordersList" style="margin-top:15px;"></div>
+</div>
+
+<div id="confirmedOrders" class="tab-section" style="display:none;">
+    <input id="searchConfirmed" placeholder="ابحث برقم الطلب المؤكد..." oninput="filterConfirmedOrders()">
+    <button class="btn primary" onclick="loadConfirmedOrders()">🔄 تحديث الطلبات المؤكدة</button>
+    <div id="confirmedOrdersList" style="margin-top:15px;"></div>
+</div>
+
+<div id="products" class="tab-section" style="display:none;">
+    <input id="searchProduct" placeholder="ابحث عن منتج..." oninput="searchProducts()">
+    <table>
+        <thead>
+        <tr><th>ID</th><th>الصورة</th><th>الاسم</th><th>الفئة</th><th>الشركة</th><th>السعر</th></tr>
+        </thead>
+        <tbody id="productsTable"></tbody>
+    </table>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/emailjs-com@3.2.0/dist/email.min.js"></script>
+<script>
+emailjs.init("qdBe4YQWqb5lrozEo");
+
+//==== API ACCESS ====
+const BIN_ID="692a495943b1c97be9cbd371";
+const MASTER_KEY="$2a$10$pXBX5V2Zg9nthiQFof7c3.qO0LRrF/eQdINXM6lxOXZqQxjiXzfEi";
+const SHEETY_PRODUCTS="https://api.sheety.co/41ee9b530e753daca90243067e66b23e/اصناف الهدى/sheet2";
+
+//==== GLOBAL DATA ====
+let ORDERS = [], CONFIRMED = [], PRODUCTS = [], lastOrderId = 0;
+
+//==== LOGIN CHECK ====
+if(localStorage.getItem("currentUser")!=="admin"){location.href="index.html";}
+document.getElementById("logoutBtn").onclick=()=>{localStorage.removeItem("currentUser"); location.href="index.html";}
+
+//==== TABS ====
+function showTab(t,e){
+    document.querySelectorAll('.tab-section').forEach(s=>s.style.display="none");
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.getElementById(t).style.display="block";
+    e.currentTarget.classList.add("active");
+}
+
+//================ LOAD ORDERS ================
+async function loadOrders(filtered=false){
+    const box=document.getElementById("ordersList");
+    box.innerHTML="جاري التحميل...";
+    try{
+        const res=await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`,{headers:{ "X-Master-Key":MASTER_KEY }});
+        const data=await res.json();
+        ORDERS=data.record.orders||[];
+        lastOrderId = data.record.lastOrderId || 0;
+
+        let list = filtered ? ORDERS.filter(o=>o.orderId.toString().includes(filtered)) : ORDERS;
+
+        if(!list.length) return box.innerHTML="<p>لا توجد طلبات حاليا</p>";
+        box.innerHTML=`${list.map((o,i)=>`
+        <div class="order-card">
+        <h3>طلب رقم ${o.orderId || (i+1)}</h3>
+        <p><b>اسم العميل:</b> ${o.fullName||"غير معروف"}</p>
+        <p><b>العنوان:</b> ${o.address||"لم يتم تحديده"}</p>
+        <p><b>البريد الإلكتروني:</b> ${o.email||"غير موجود"}</p>
+        <p><b>رقم الهاتف:</b> ${o.phone||"غير موجود"}</p>
+        <p><b>إجمالي الطلب:</b> ${o.total.toFixed(2)} ج.م</p>
+        <ul>${o.items.map(it=>`<li>${it.name} × ${it.qty} = ${(it.qty*it.price).toFixed(2)} ج.م</li>`).join("")}</ul>
+        <div class="order-btns">
+        <button class="btn primary" onclick="printOrder(${i},false)">🖨 طباعة</button>
+        <button class="btn primary" onclick="confirmOrder(${i})">✔ تأكيد</button>
+        <button class="btn outline" onclick="deleteOrder(${i},false)">🗑 حذف</button>
+        </div></div>`).join("")}`;
+    } catch { box.innerHTML="<p>حدث خطأ بالتحميل</p>"; }
+}
+
+//================ LOAD CONFIRMED ================
+async function loadConfirmedOrders(filtered=false){
+    const box=document.getElementById("confirmedOrdersList");
+    box.innerHTML="جاري التحميل...";
+    try{
+        const res=await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`,{headers:{ "X-Master-Key":MASTER_KEY }});
+        const data=await res.json();
+        CONFIRMED=data.record.confirmedOrders||[];
+
+        let list = filtered ? CONFIRMED.filter(o=>o.orderId.toString().includes(filtered)) : CONFIRMED;
+
+        if(!list.length) return box.innerHTML="<p>لا توجد طلبات مؤكدة</p>";
+        box.innerHTML=`${list.map((o,i)=>`
+        <div class="order-card">
+        <h3>طلب مؤكد رقم ${o.orderId}</h3>
+        <p><b>اسم العميل:</b> ${o.fullName||"غير معروف"}</p>
+        <p><b>العنوان:</b> ${o.address||"بدون عنوان"}</p>
+        <p><b>البريد الإلكتروني:</b> ${o.email||"غير موجود"}</p>
+        <p><b>رقم الهاتف:</b> ${o.phone||"غير موجود"}</p>
+        <p><b>الإجمالي:</b> ${o.total.toFixed(2)} ج.م</p>
+        <ul>${o.items.map(it=>`<li>${it.name} × ${it.qty}</li>`).join("")}</ul>
+        <div class="order-btns">
+        <button class="btn primary" onclick="printOrder(${i},true)">🖨 طباعة</button>
+        <button class="btn outline" onclick="deleteOrder(${i},true)">🗑 حذف</button>
+        </div></div>`).join("")}`;
+    } catch { box.innerHTML="<p>حدث خطأ بالتحميل</p>"; }
+}
+
+//================ SEARCH FILTERS =================
+function filterOrders(){
+    const val = document.getElementById("searchOrder").value.trim();
+    loadOrders(val);
+}
+function filterConfirmedOrders(){
+    const val = document.getElementById("searchConfirmed").value.trim();
+    loadConfirmedOrders(val);
+}
+
+//================ PRINT ORDER =================
+function printOrder(i,isConfirmed){
+    const O = isConfirmed ? CONFIRMED[i] : ORDERS[i];
+    let w = window.open("","AlHudaMohamadyPrint","width=700,height=900");
+    w.document.write(`
+    <html><head><title>الهدى المحمدى</title></head>
+    <body style="font-family:Cairo, sans-serif; padding:20px;">
+    <h2 style='text-align:center'>الهدى المحمدى</h2>
+    <p><b>الاسم:</b> ${O.fullName||"غير معروف"}</p>
+    <p><b>العنوان:</b> ${O.address||"غير موجود"}</p>
+    <hr>
+    <ul>${O.items.map(it=>`<li>${it.name} × ${it.qty} - ${(it.price*it.qty).toFixed(2)} ج.م</li>`).join("")}</ul>
+    <hr>
+    <p><b>الإجمالي:</b> ${O.total.toFixed(2)} ج.م</p>
+    </body></html>
+    `);
+    w.print(); w.close();
+}
+
+//================ CONFIRM ORDER =================
+async function confirmOrder(i){
+    const O = ORDERS[i];
+    lastOrderId++;
+    O.orderId = lastOrderId;
+    const itemsList = O.items.map(a => `- ${a.name} × ${a.qty}`).join("\n");
+    function isValidEmail(email){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
+    if(O.email && isValidEmail(O.email)){
+        try{
+            await emailjs.send("service_j7l0prb","template_ww9srpa",{
+                customer_name: O.fullName || "ضيف",
+                order_address: O.address || "غير محدد",
+                order_items: itemsList,
+                order_total: O.total.toFixed(2),
+                order_id: O.orderId,
+                email: O.email,
+                store_name: "الهدى المحمدى"
+            });
+            alert("تم إرسال التأكيد بالبريد الإلكتروني ✔");
+        } catch(e){ console.error(e); alert("⚠ فشل إرسال البريد الإلكتروني، سيتم تأكيد الطلب بدون إرسال بريد"); }
+    } else { alert("⚠ المستخدم لم يقدم بريدًا إلكترونيًا صالحًا، سيتم تأكيد الطلب بدون إرسال بريد"); }
+    ORDERS.splice(i,1);
+    CONFIRMED.push(O);
+    await saveData();
+    loadOrders();
+    loadConfirmedOrders();
+}
+
+//================ DELETE ORDER =================
+async function deleteOrder(i,isConfirmed){
+    if(isConfirmed) CONFIRMED.splice(i,1);
+    else ORDERS.splice(i,1);
+    await saveData();
+    loadOrders(); loadConfirmedOrders();
+    alert("تم حذف الطلب");
+}
+
+//================ SAVE DATA =================
+async function saveData(){
+    await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`,{
+        method:"PUT",
+        headers:{ "Content-Type":"application/json","X-Master-Key": MASTER_KEY },
+        body:JSON.stringify({orders:ORDERS,confirmedOrders:CONFIRMED,lastOrderId})
+    });
+}
+
+//================ PRODUCTS ===================
+async function loadProducts(){
+    const r=await fetch(SHEETY_PRODUCTS), d=await r.json();
+    PRODUCTS=d.sheet2||[];
+    renderProducts(PRODUCTS);
+}
+function renderProducts(L){
+    document.getElementById("productsTable").innerHTML=L.map(p=>`
+    <tr><td>${p["رقم الصنف"]}</td><td><img src="${p.image||''}"></td><td>${p["إسم الصنف"]}</td><td>${p["فئه الصنف"]}</td><td>${p["الشركه المنتجه"]}</td><td>${p["سعر البيع"]}</td></tr>`).join("");
+}
+function searchProducts(){
+    let s=document.getElementById("searchProduct").value.toLowerCase();
+    renderProducts(PRODUCTS.filter(p=>p["إسم الصنف"].toLowerCase().includes(s)));
+}
+
+window.onload=()=>{loadOrders(); loadConfirmedOrders(); loadProducts();}
+</script>
+
+</body>
+</html>

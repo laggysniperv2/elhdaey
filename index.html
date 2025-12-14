@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الهدى المحمدى</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* ===== Login Overlay Styles ===== */
+#loginOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(249, 250, 254, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+#loginForm {
+  background: #fff;
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(8, 32, 70, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+}
+
+#loginForm h2 {
+  text-align: center;
+  margin: 0 0 12px 0;
+  color: #0d6efd;
+  font-size: 20px;
+}
+
+#loginForm input {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #e6f0ff;
+  font-size: 15px;
+  background: #fff;
+}
+
+#loginForm button {
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  background: #0d6efd;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+#loginForm button:hover { background: #084eb5; }
+
+/* ===== Products Grid ===== */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(220px,1fr));
+  gap: 20px;
+}
+
+.card {
+  border: 1px solid #e6f0ff;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  transition: 0.2s;
+  display: flex;
+  flex-direction: column;
+}
+
+.card img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+}
+
+.card h4 {
+  margin: 8px 12px 4px 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.card p {
+  margin: 2px 12px;
+  font-size: 14px;
+  color: #555;
+}
+
+.card .price {
+  margin: 8px 12px;
+  font-weight: 700;
+  color: #0d6efd;
+}
+
+.card-actions {
+  margin: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.card .btn.primary {
+  padding: 8px 14px;
+  background: #0d6efd;
+  border: none;
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.card .btn.primary:hover { background: #084eb5; }
+
+/* ===== Cart Panel ===== */
+.cart-panel {
+  position: fixed;
+  top: 0;
+  right: -350px;
+  width: 320px;
+  height: 100%;
+  background: #fff;
+  box-shadow: -4px 0 20px rgba(0,0,0,0.1);
+  padding: 16px;
+  transition: 0.3s;
+  z-index: 999;
+  overflow-y: auto;
+}
+
+.cart-panel.open { right: 0; }
+
+.cart-item {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0;
+  align-items: center;
+}
+
+.cart-item input.cart-qty {
+  width: 50px;
+  padding: 4px;
+  margin: 0 4px;
+}
+
+.cart-footer {
+  margin-top: 12px;
+  font-weight: 700;
+}
+
+/* Buttons */
+.btn.outline {
+  border: 1px solid #0d6efd;
+  background: #fff;
+  color: #0d6efd;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.btn.outline:hover { background: #0d6efd; color: #fff; }
+
+/* Category Buttons */
+.category-container {
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.category-btn {
+  margin: 6px;
+  padding: 12px 20px;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.category-products {
+  margin-top: 10px;
+}
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div id="loginOverlay">
+  <div id="loginForm">
+    <h2>تسجيل الدخول</h2>
+    <input type="text" id="loginUsername" placeholder="اسم المستخدم">
+    <input type="password" id="loginPassword" placeholder="كلمة المرور">
+    <button type="button" id="loginBtn">تسجيل الدخول</button>
+  </div>
+</div>
+
+<div id="pageContent" style="display:none;">
+
+<header class="site-header">
+  <div class="container header-inner">
+    <div class="brand">
+      <div class="logo-mark">الهدي</div>
+      <div class="brand-text">
+        <div class="brand-name">الهدى المحمدى</div>
+        <div class="brand-tag">الهدى المحمدى جودة لا يوجد لها مثيل</div>
+      </div>
+    </div>
+    <nav class="main-nav">
+      <ul>
+        <li><a href="#hero">الرئيسية</a></li>
+        <li><a href="#products">منتجات</a></li>
+        <li><a href="#about">من نحن</a></li>
+        <li><a href="#contact">تواصل معنا</a></li>
+      </ul>
+    </nav>
+    <div class="actions">
+      <button id="openCartBtn" class="cart-btn">السلة (<span id="cartCount">0</span>)</button>
+      <button id="logoutBtn" class="btn outline">تسجيل خروج</button>
+    </div>
+  </div>
+</header>
+
+<section id="hero" class="hero-full">
+  <div class="hero-content">
+    <h1>الهدى المحمدى</h1>
+    <p>منتجات احترافية للمنزل منتجات بأعلى معايير الجودة</p>
+  </div>
+</section>
+
+<section id="products" class="section container">
+  <div class="section-head">
+    <h2>منتجاتنا</h2>
+    <div class="controls">
+      <input id="searchInput" type="text" placeholder="ابحث عن منتج..."/>
+    </div>
+  </div>
+  <div id="categoryBtns" style="display:flex; flex-wrap:wrap; justify-content:center;"></div>
+  <div class="grid" id="productsGrid" style="display:none;"></div>
+</section>
+
+<section id="about" class="section container">
+  <h2>من نحن</h2>
+  <p>الهدى المحمدى هو متجر متخصص في منتجات عالية الجودة...</p>
+</section>
+
+<section id="contact" class="section container">
+  <h2>تواصل معنا</h2>
+  <form id="contactForm">
+    <label>اسمك</label>
+    <input type="text" id="name" required>
+    <label>بريدك الإلكتروني</label>
+    <input type="email" id="email" required>
+    <label>رسالتك</label>
+    <textarea id="message" required></textarea>
+    <button type="submit" class="btn primary">أرسل</button>
+  </form>
+</section>
+
+<aside id="cartPanel" class="cart-panel">
+  <h3>سلة المشتريات</h3>
+  <div id="cartItems"></div>
+  <div class="cart-footer">المجموع: <strong id="cartTotal">0</strong> ج.م</div>
+  <button id="checkoutBtn" class="btn primary">الدفع</button>
+  <button id="exitCartBtn" class="btn outline" onclick="cartPanel.classList.remove('open')">الخروج</button>
+</aside>
+</div>
+
+<script src="main.js"></script>
+<script>
+const loginOverlay=document.getElementById("loginOverlay");
+const loginBtn=document.getElementById("loginBtn");
+const pageContent=document.getElementById("pageContent");
+
+function showPageContent(){ loginOverlay.style.display="none"; pageContent.style.display="block"; }
+
+if(localStorage.getItem("currentUser")){ showPageContent(); }
+
+loginBtn.onclick=()=>{
+  const user=document.getElementById("loginUsername").value.trim();
+  const pass=document.getElementById("loginPassword").value.trim();
+  if(!user||!pass) return alert("البيانات غير مكتملة");
+  if(user==="admin"&&pass==="123"){ localStorage.setItem("currentUser","admin"); location.href="admin.html"; return; }
+  localStorage.setItem("currentUser",user);
+  alert("تم تسجيل الدخول"); showPageContent();
+}
+</script>
+</body>
+</html>
